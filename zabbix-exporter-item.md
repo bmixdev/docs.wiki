@@ -170,14 +170,13 @@ importData: Загружает элементы из JSON-файла и созд
 
 Maven зависимость:
 
-xml
-Копировать
-Редактировать
+```xml
 <dependency>
     <groupId>org.json</groupId>
     <artifactId>json</artifactId>
     <version>20210307</version>
 </dependency>
+```
 3. Как запустить
 Компилируйте и запускайте приложение.
 Вводите логин и пароль для Zabbix.
