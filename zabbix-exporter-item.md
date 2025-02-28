@@ -5,7 +5,7 @@
 Запрос к Zabbix API для получения токена авторизации.
 Экспорт/Импорт данных с фильтрацией по метке и значению.
 
-```
+```java
 import java.io.*;
 import java.net.URI;
 import java.net.http.*;
