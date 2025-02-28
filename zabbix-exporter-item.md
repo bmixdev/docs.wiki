@@ -1,118 +1,9 @@
-```
 
-# === Настройки Zabbix API ===
-$ZabbixURL = "http://zabbix-server/api_jsonrpc.php"
-
-# === Запрос логина и пароля у пользователя ===
-$ZabbixUser = Read-Host "Введите логин Zabbix"
-$ZabbixPassword = Read-Host "Введите пароль Zabbix" -AsSecureString
-$ZabbixPassword = [System.Net.NetworkCredential]::new('', $ZabbixPassword).Password
-
-# === Функция для выполнения запросов к Zabbix API ===
-function Invoke-ZabbixRequest {
-    param (
-        [string]$Method,
-        [hashtable]$Params,
-        [string]$AuthToken = $null
-    )
-
-    $Body = @{
-        jsonrpc = "2.0"
-        method  = $Method
-        params  = $Params
-        id      = 1
-    }
-
-    if ($AuthToken) {
-        $Body["auth"] = $AuthToken
-    }
-
-    $Response = Invoke-RestMethod -Uri $ZabbixURL -Method Post -Body ($Body | ConvertTo-Json -Depth 10) -ContentType "application/json"
-    
-    if ($Response.error) {
-        Write-Host "Ошибка API: $($Response.error.message) - $($Response.error.data)" -ForegroundColor Red
-        exit
-    }
-    
-    return $Response.result
-}
-
-# === Получение токена авторизации ===
-$AuthToken = Invoke-ZabbixRequest -Method "user.login" -Params @{
-    user     = $ZabbixUser
-    password = $ZabbixPassword
-}
-
-Write-Host "Успешный вход! Токен: $AuthToken" -ForegroundColor Green
-
-# === Переменные для метки и значения ===
-$tagKey = "environment"  # Имя метки
-$tagValue = "production" # Значение метки
-
-# === Функция для экспорта элементов данных ===
-function Export-ZabbixItems {
-    param (
-        [string]$FilePath
-    )
-
-    # Получаем элементы данных с фильтрацией по метке
-    $Items = Invoke-ZabbixRequest -Method "item.get" -Params @{
-        output       = "extend"
-        selectTags   = "extend"
-        filter       = @{ "tags" = @([ordered]@{ "tag" = $tagKey; "value" = $tagValue }) }
-    } -AuthToken $AuthToken
-
-    # Сохранение в файл JSON
-    $Items | ConvertTo-Json -Depth 10 | Out-File $FilePath
-    Write-Host "Данные успешно сохранены в $FilePath" -ForegroundColor Cyan
-}
-
-# === Функция для импорта элементов данных в Zabbix ===
-function Import-ZabbixItems {
-    param (
-        [string]$FilePath
-    )
-
-    # Читаем данные из JSON-файла
-    $ItemsToImport = Get-Content -Path $FilePath | ConvertFrom-Json
-
-    foreach ($item in $ItemsToImport) {
-        $Params = @{
-            hostid = $item.hostid
-            name   = $item.name
-            key_   = $item.key_
-            type   = $item.type
-            value_type = $item.value_type
-            delay  = $item.delay
-        }
-
-        # Создаем элементы в Zabbix
-        $Response = Invoke-ZabbixRequest -Method "item.create" -Params $Params -AuthToken $AuthToken
-        Write-Host "Элемент создан: $($item.name)"
-    }
-}
-
-# === Основная логика работы скрипта ===
-
-param (
-    [Parameter(Mandatory=$true)]
-    [string]$Mode,    # Режим работы: экспорт или импорт
-    
-    [Parameter(Mandatory=$true)]
-    [string]$File    # Путь к файлу для работы
-)
-
-if ($Mode -eq "export") {
-    Export-ZabbixItems -FilePath $File
-} elseif ($Mode -eq "import") {
-    Import-ZabbixItems -FilePath $File
-} else {
-    Write-Host "Неверный режим. Используйте 'export' или 'import'." -ForegroundColor Red
-}
-
-```
-
-##JAVA
+Основные шаги:
+Запрос логина и пароля (через консоль).
+Режим работы: Экспорт или импорт.
+Запрос к Zabbix API для получения токена авторизации.
+Экспорт/Импорт данных с фильтрацией по метке и значению.
 
 ```
 import java.io.*;
@@ -256,3 +147,42 @@ public class ZabbixExportImport {
     }
 }
 ```
+
+Объяснение кода:
+Импорт библиотек:
+Используем стандартные библиотеки Java для работы с HTTP-запросами (HttpClient), файловой системой (Files), и JSON-данными (JSONObject и JSONArray из библиотеки org.json).
+
+Метод invokeZabbixRequest:
+Этот метод отправляет HTTP-запрос в Zabbix API с использованием библиотеки HttpClient. Он принимает метод API, параметры запроса и (по желанию) токен авторизации.
+
+Метод getAuthToken:
+Получает токен авторизации, отправляя запрос с логином и паролем. Токен затем используется для дальнейших операций.
+
+Методы для экспорта и импорта:
+
+exportData: Получает элементы из Zabbix, фильтруя их по метке, и сохраняет данные в JSON-файл.
+importData: Загружает элементы из JSON-файла и создает их в Zabbix.
+Консольный ввод/вывод:
+Весь ввод (логин, пароль, режим, путь к файлу) осуществляется через консоль, а результаты работы выводятся в консоль.
+
+2. Зависимости
+Для работы с JSON используем библиотеку org.json. Если у вас её нет, скачайте и добавьте её в проект. Можно подключить её через Maven или Gradle, или просто добавить JAR-файл в проект.
+
+Maven зависимость:
+
+xml
+Копировать
+Редактировать
+<dependency>
+    <groupId>org.json</groupId>
+    <artifactId>json</artifactId>
+    <version>20210307</version>
+</dependency>
+3. Как запустить
+Компилируйте и запускайте приложение.
+Вводите логин и пароль для Zabbix.
+Выбирайте режим работы (export/import) и путь к файлу.
+Для экспорта приложение создаст JSON файл с элементами данных, а для импорта — создаст элементы данных в Zabbix.
+Примечания:
+Для корректной работы с Zabbix API и успешного импорта/экспорта убедитесь, что у вас есть нужные права доступа на сервере Zabbix.
+Также, обязательно настройте tagKey и tagValue, если хотите изменить фильтрацию.
